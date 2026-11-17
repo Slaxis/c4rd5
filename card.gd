@@ -28,8 +28,16 @@
 # C4RD5 is generic: it builds on D5Star alone and knows no game, no rule and no
 # currency. A game carries it by registering the native in its `d5star.json`:
 # `"natives": { "card": "res://engine/c4rd5/card.gd" }`.
+#
+# The script of a card overrides the hooks, which `HOOKS` names, and only them:
+# the boot names a public method that is none of them, a typo such as `scroe`,
+# and a tool it overrides, such as `cost` (D5Star's HookValidator). A helper of
+# a card's script starts with `_`.
 extends Mechanic
 class_name Card
+
+## The hooks of a card, which the script of a card overrides.
+const HOOKS: Array[String] = ["can", "resolve", "score", "targets"]
 
 ## One way to play a card: the card, the Thing it is played on (null for a card
 ## played on nothing), what that is worth, and whether an effect blocks it.
