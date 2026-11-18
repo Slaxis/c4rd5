@@ -20,6 +20,15 @@
 # itself. So a new card, a JSON and a script, enters a game with no change to
 # its screens, its bots or its people.
 #
+# Whoever chooses with more than one number weighs a play by its `features`: what
+# playing the card on a target is worth by each of its considerations, each on a
+# channel its JSON names, `"channels": { "enemy_near": "rank", "can_pay": "mult" }`,
+# `addend` when it says nothing: an addend is a preference, summed times its weight;
+# a mult is a requirement, which multiplies and vetoes at 0; a rank is a precedence,
+# the highest tier wins whatever the weights. `Card.choose` is the dual-utility
+# selector of Kevin Dill, as the author ported it from his InvisibleHand: veto, top
+# rank, relative floor, and a draw tempered by tau (see `choose`).
+#
 # A card costs a number, `cost`; who pays it, and in what, is the game's: the
 # caller of `play` pays, and `best` takes the budget it has. A card that an
 # effect blocks, as a law forbids it, is never played, and the ranking still
@@ -37,15 +46,33 @@ extends Mechanic
 class_name Card
 
 ## The hooks of a card, which the script of a card overrides.
-const HOOKS: Array[String] = ["can", "resolve", "score", "targets"]
+const HOOKS: Array[String] = ["can", "resolve", "score", "targets", "features"]
+
+## The channels of a feature.
+const ADDEND: String = "addend"
+const MULT: String = "mult"
+const RANK: String = "rank"
+
+## Below this a play's tier counts as the top one (the author's epsilon).
+const RANK_EPSILON: float = 0.0001
+## A tau at or below this is argmax.
+const TAU_ARGMAX: float = 0.001
 
 ## One way to play a card: the card, the Thing it is played on (null for a card
-## played on nothing), what that is worth, and whether an effect blocks it.
+## played on nothing), what that is worth, and whether an effect blocks it. After
+## `Card.choose` it also says how the choice saw it: its features, the weight and
+## the rank they gave, and why it was dropped ("" when it was not): `blocked` (an
+## effect), `veto` (a weight of 0 or less), `rank` (a lower tier), `floor` (too
+## weak next to the best), or `cost` (the caller's budget does not pay it).
 class Play extends RefCounted:
 	var card: Card = null
 	var target: Thing = null
 	var score: float = 0.0
 	var blocked: bool = false
+	var features: Dictionary = {}
+	var weight: float = 0.0
+	var rank: float = 0.0
+	var dropped: String = ""
 
 	## Plays the card on its target, when it still may (`Card.play`).
 	func play() -> bool:
@@ -74,7 +101,22 @@ func targets() -> Array[Thing]:
 	var none: Array[Thing] = [null]
 	return none
 
+## What playing it on `target` is worth by each of its considerations, from the
+## state of the game: `{ name: number }`. Its `score` when it says nothing, so a
+## card that knows no features is weighed by what it is worth.
+func features(target: Thing) -> Dictionary:
+	return { "score": score(target) }
+
 # --- Tools ---
+
+## The channel a feature is on, from the field `channels` of the card: `addend`
+## when it says nothing.
+func channel_of(feature: String) -> String:
+	var channels: Variant = attribute("channels", {})
+	if channels is Dictionary:
+		var one: String = String((channels as Dictionary).get(feature, ADDEND))
+		return one if one == MULT or one == RANK else ADDEND
+	return ADDEND
 
 ## What it costs to play: its field `cost`, with the effects over it, and
 ## never below 0.
@@ -142,3 +184,106 @@ static func best(holders: Array, budget: int = -1) -> Play:
 		if not one.blocked and (budget < 0 or one.card.cost() <= budget):
 			return one
 	return null
+
+## The weight of a feature of a card: `weights["<card name>.<feature>"]`, else
+## `weights["<feature>"]`, else 1; so a card of a mod is weighed with no gene for it.
+static func weight_of(card_name: String, feature: String, weights: Dictionary) -> float:
+	var key: String = card_name + "." + feature
+	if weights.has(key):
+		return float(weights[key])
+	if weights.has(feature):
+		return float(weights[feature])
+	return 1.0
+
+## Weighs one play by its features, as the dual-utility selector does: the weight
+## is the sum of the addends, each times its weight, times the product of the
+## mults, and the rank is the highest tier any feature claims. Sets them, and the
+## features, on the play.
+static func weigh(one: Play, weights: Dictionary) -> void:
+	var sum: float = 0.0
+	var product: float = 1.0
+	var rank: float = 0.0
+	one.features = one.card.features(one.target)
+	var name: String = one.card.thing_id
+	for feature: Variant in one.features:
+		var value: float = float(one.features[feature])
+		match one.card.channel_of(String(feature)):
+			MULT:
+				product *= value
+			RANK:
+				rank = maxf(rank, value)
+			_:
+				sum += value * weight_of(name, String(feature), weights)
+		if product == 0.0:
+			break
+	one.weight = sum * product
+	one.rank = rank
+
+## The dual-utility selector (Kevin Dill's reasoner, as the author ported it from
+## his InvisibleHand, `UtilitySelector.cs`): one play out of `plays`, or null when
+## none is selectable. Four steps, in this order, which is the whole safety of it:
+## 1. drop what an effect blocks and every play of weight 0 or less: the veto;
+## 2. keep the top rank: a precedence beats every weight;
+## 3. drop the weaker than `params.floor` times the best weight;
+## 4. draw among the rest with P proportional to (weight / best)^(1 / tau), on
+##    `rng`, the chooser's own: tau 0 (`params.tau`) is argmax, ties to the earlier
+##    play, and no number is drawn when one play is left.
+## Each play records on itself its features, weight, rank and why it fell.
+static func choose(plays: Array[Play], weights: Dictionary, params: Dictionary, rng: RandomNumberGenerator) -> Play:
+	var kept: Array[Play] = []
+	for one: Play in plays:
+		one.dropped = ""
+		if one.card == null:
+			continue
+		weigh(one, weights)
+		if one.blocked:
+			one.dropped = "blocked"
+		elif one.weight <= 0.0:
+			one.dropped = "veto"
+		else:
+			kept.append(one)
+	if kept.is_empty():
+		return null
+	var top: float = -INF
+	for one: Play in kept:
+		top = maxf(top, one.rank)
+	var tier: Array[Play] = []
+	for one: Play in kept:
+		if one.rank >= top - RANK_EPSILON:
+			tier.append(one)
+		else:
+			one.dropped = "rank"
+	var best: float = 0.0
+	for one: Play in tier:
+		best = maxf(best, one.weight)
+	var floor_share: float = float(params.get("floor", 0.0))
+	var left: Array[Play] = []
+	for one: Play in tier:
+		if floor_share <= 0.0 or one.weight >= best * floor_share:
+			left.append(one)
+		else:
+			one.dropped = "floor"
+	if left.size() == 1:
+		return left[0]
+	var tau: float = float(params.get("tau", 1.0))
+	if tau <= TAU_ARGMAX:
+		var pick: Play = left[0]
+		for one: Play in left:
+			if one.weight > pick.weight:
+				pick = one
+		return pick
+	var exponent: float = 1.0 / tau
+	var shares: Array[float] = []
+	var total: float = 0.0
+	for one: Play in left:
+		var share: float = pow(one.weight / best, exponent)
+		shares.append(share)
+		total += share
+	if total <= 0.0:
+		return left[0]
+	var roll: float = rng.randf() * total
+	for i: int in left.size():
+		roll -= shares[i]
+		if roll <= 0.0:
+			return left[i]
+	return left[left.size() - 1]
