@@ -224,7 +224,8 @@ static func weigh(one: Play, weights: Dictionary) -> void:
 ## none is selectable. Four steps, in this order, which is the whole safety of it:
 ## 1. drop what an effect blocks and every play of weight 0 or less: the veto;
 ## 2. keep the top rank: a precedence beats every weight;
-## 3. drop the weaker than `params.floor` times the best weight;
+## 3. drop the weaker than `params.min` (an absolute floor, 0 when it says none: a
+##    chooser that may rather play nothing) and than `params.floor` times the best weight;
 ## 4. draw among the rest with P proportional to (weight / best)^(1 / tau), on
 ##    `rng`, the chooser's own: tau 0 (`params.tau`) is argmax, ties to the earlier
 ##    play, and no number is drawn when one play is left.
@@ -257,12 +258,15 @@ static func choose(plays: Array[Play], weights: Dictionary, params: Dictionary, 
 	for one: Play in tier:
 		best = maxf(best, one.weight)
 	var floor_share: float = float(params.get("floor", 0.0))
+	var least: float = float(params.get("min", 0.0))
 	var left: Array[Play] = []
 	for one: Play in tier:
-		if floor_share <= 0.0 or one.weight >= best * floor_share:
+		if one.weight >= least and (floor_share <= 0.0 or one.weight >= best * floor_share):
 			left.append(one)
 		else:
 			one.dropped = "floor"
+	if left.is_empty():
+		return null
 	if left.size() == 1:
 		return left[0]
 	var tau: float = float(params.get("tau", 1.0))
