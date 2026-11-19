@@ -29,8 +29,9 @@
 # selector of Kevin Dill, as the author ported it from his InvisibleHand: veto, top
 # rank, relative floor, and a draw tempered by tau (see `choose`).
 #
-# A card costs a number, `cost`; who pays it, and in what, is the game's: the
-# caller of `play` pays, and `best` takes the budget it has. A card that an
+# A card costs a purse, `cost`, `{ currency: n }`, a bare number being `{ "": n }`; who
+# pays it, and in what, is the game's: the caller of `play` pays, and `best` takes the
+# budget it has, a purse, and the price of a play from the one who pays (see `Purse`). A card that an
 # effect blocks, as a law forbids it, is never played, and the ranking still
 # shows it, marked, for a game in which wanting a forbidden card has a price.
 #
@@ -118,10 +119,11 @@ func channel_of(feature: String) -> String:
 		return one if one == MULT or one == RANK else ADDEND
 	return ADDEND
 
-## What it costs to play: its field `cost`, with the effects over it, and
-## never below 0.
-func cost() -> int:
-	return maxi(0, int(attribute("cost", 0)))
+## What it costs to play, a purse (`Purse`): its field `cost`, with the effects over it, and
+## never below 0. A number is `{ "": n }`, n of the currency the payer picks, and a map
+## names its currencies, `{ "order": 1, "pistis": 2 }`.
+func cost() -> Dictionary:
+	return Purse.from(attribute("cost", 0))
 
 ## Whether it may be played on `target` now: a Thing holds it, no effect blocks
 ## it, and its rule lets it.
@@ -177,11 +179,18 @@ static func ranked(holders: Array) -> Array[Play]:
 	return out
 
 ## The play worth the most that `budget` pays: the first of the ranking that no
-## effect blocks and whose cost fits; null when there is none. A budget below 0
+## effect blocks and whose price the budget, a purse, covers; null when there is none.
+## The price of a play is what whoever pays says it is, `price`, a callable that takes
+## the `Play` and returns a purse; by default the card's own `cost()`. A budget of null
 ## has no limit.
-static func best(holders: Array, budget: int = -1) -> Play:
+static func best(holders: Array, budget: Variant = null, price: Callable = Callable()) -> Play:
 	for one: Play in ranked(holders):
-		if not one.blocked and (budget < 0 or one.card.cost() <= budget):
+		if one.blocked:
+			continue
+		if budget == null:
+			return one
+		var ask: Dictionary = (price.call(one) as Dictionary) if price.is_valid() else one.card.cost()
+		if Purse.covers(budget as Dictionary, ask):
 			return one
 	return null
 
