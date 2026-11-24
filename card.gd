@@ -47,7 +47,7 @@ extends Mechanic
 class_name Card
 
 ## The hooks of a card, which the script of a card overrides.
-const HOOKS: Array[String] = ["can", "resolve", "score", "targets", "features"]
+const HOOKS: Array[String] = ["can", "resolve", "score", "targets", "features", "current"]
 
 ## The channels of a feature.
 const ADDEND: String = "addend"
@@ -101,6 +101,12 @@ func score(_target: Thing) -> float:
 func targets() -> Array[Thing]:
 	var none: Array[Thing] = [null]
 	return none
+
+## What it is set on now, for a card that sets something and keeps it, such as
+## where a building sends its soldiers: a screen shows it lit among its plays.
+## Nothing, when it says nothing.
+func current() -> Thing:
+	return null
 
 ## What playing it on `target` is worth by each of its considerations, from the
 ## state of the game: `{ name: number }`. Its `score` when it says nothing, so a
