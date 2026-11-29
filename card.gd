@@ -47,7 +47,7 @@ extends Mechanic
 class_name Card
 
 ## The hooks of a card, which the script of a card overrides.
-const HOOKS: Array[String] = ["can", "resolve", "score", "targets", "features", "current"]
+const HOOKS: Array[String] = ["can", "resolve", "score", "targets", "features", "current", "is_current", "summary"]
 
 ## The channels of a feature.
 const ADDEND: String = "addend"
@@ -107,6 +107,16 @@ func targets() -> Array[Thing]:
 ## Nothing, when it says nothing.
 func current() -> Thing:
 	return null
+
+## Whether `target` is what it is set on now. A card that keeps one setting for each group of its
+## targets, as a kit keeps a level for each slot, says it for each; by default, its `current()`.
+func is_current(target: Thing) -> bool:
+	return target != null and target == current()
+
+## What a screen shows over its plays, to read the setting as a whole: `{ text, ... }`, `text` the
+## id of a text Thing and the rest the marks that fill it. Empty, when it says nothing.
+func summary() -> Dictionary:
+	return {}
 
 ## What playing it on `target` is worth by each of its considerations, from the
 ## state of the game: `{ name: number }`. Its `score` when it says nothing, so a
