@@ -24,10 +24,6 @@
     "built": 5,
     "review": 3
   },
-  "size": {
-    "ok": 1000,
-    "max": 1500
-  },
   "uses": {},
   "ledger": ".claude/flow-ledger.jsonl"
 }
