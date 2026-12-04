@@ -2,17 +2,18 @@
 # the cards. A card is a Thing like any other: its JSON, an heir of the native
 # `card`, and, when it does something, its `<id>.gd`, a script that extends Card
 # and overrides the hooks below. It plugs into the Thing that holds it, named in
-# that Thing's `mechanics` or lent by an effect, and the Thing that holds it is
-# the one that plays it, `big_thing`.
+# that Thing's `inside` or lent by an effect, and the Thing that holds it, its
+# `host`, is the one that plays it (D5Star 0.18).
 #
-#   { "id": "card.rally", "cost": 1, "dc": 10, "worth": 2 }
+#   { "id": "Card.rally", "cost": 1, "dc": 10, "worth": 2 }
 #
 #   extends Card
 #   func score(_target: Thing) -> float:
-#       return float(attribute("worth")) * float(big_thing.attribute("crowd", 0))
+#       return float(attribute("worth")) * float(host.attribute("crowd", 0))
 #   func resolve(_target: Thing) -> void:
-#       var out: D5.Outcome = against(int(big_thing.attribute("charisma", 0)), int(attribute("dc")))
-#       manifest("event.rallied", { "chief": big_thing, "won": out != null and out.won() })
+#       var match: Match = universe() as Match
+#       var out: D5.Outcome = match.against(int(host.attribute("charisma", 0)), int(attribute("dc")))
+#       send("Event.rallied", { "chief": host, "won": out != null and out.won() })
 #
 # Whoever chooses never knows a card: a screen lists the cards a Thing holds,
 # `Card.of(thing)`, and a bot, or a people that chooses alone, plays the one
@@ -35,8 +36,8 @@
 # effect blocks, as a law forbids it, is never played, and the ranking still
 # shows it, marked, for a game in which wanting a forbidden card has a price.
 #
-# C4RD5 is generic: it builds on D5Star alone and knows no game, no rule and no
-# currency. A game carries it by registering the native in its `d5star.json`:
+# C4RD5 is generic: it builds on D5Star 0.18 alone and knows no game, no rule and
+# no currency. A game carries it by registering the native in its `d5star.json`:
 # `"natives": { "card": "res://engine/c4rd5/card.gd" }`.
 #
 # The script of a card overrides the hooks, which `HOOKS` names, and only them:
@@ -144,7 +145,7 @@ func cost() -> Dictionary:
 ## Whether it may be played on `target` now: a Thing holds it, no effect blocks
 ## it, and its rule lets it.
 func playable(target: Thing = null) -> bool:
-	return big_thing != null and not is_blocked() and can(target)
+	return host != null and not is_blocked() and can(target)
 
 ## Plays it on `target`: when it may be played there, it resolves, and true;
 ## else nothing happens, and false. The caller pays its cost.
