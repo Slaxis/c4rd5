@@ -45,13 +45,16 @@ of the engine level, to run the libs' suites with no game, is `T3` of D5Star's r
 - The version is `VERSION`. A release is the tag `v<version>` on `main`: the tag is what a game pins, and what
   `flow.py` reads to say a delivery is in use.
 - None: the lib is its source.
-- A change that breaks a game's code or content moves `y` and says so in the PR; `x` stays 0 until the author says.
+- A change that breaks a game's code or content moves `y` and says so in its merge commit; `x` stays 0 until the author says.
+- `ship: direct` ([D] 2026-12-04, as D5Star: "o fluxo de PR nao faz sentido no /flow indie"): `/feature` merges each
+  feature into `dev` with a merge commit that cites its id. A rehearsal tag, `v<version>-rc.<n>` on `dev`, is what a
+  game pins while it proves a change; the release is still the tag on `main`, after the proof.
 
 ## Commits
 
 In Portuguese, as the history that came from the game; they start with the ids (`K3: ...`). A commit
-that answers a request names it (`sw1:R2`). Push, PR, merge and tag wait for `--act` or the author's word. `gh` is not
-installed: `/pr` prints the text and the URL for the author to open.
+that answers a request names it (`sw1:R2`). **Pushing a feature branch and `dev` is the author's standing word** ([D] 2026-12-04): `/feature` pushes when it
+closes. `main` and its tag wait for `/release --close --act` or the author's word. `gh` is not installed.
 
 ## Subagents
 
