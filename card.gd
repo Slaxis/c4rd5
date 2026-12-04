@@ -5,7 +5,7 @@
 # that Thing's `inside` or lent by an effect, and the Thing that holds it, its
 # `host`, is the one that plays it (D5Star 0.18).
 #
-#   { "id": "card.rally", "cost": 1, "dc": 10, "worth": 2 }
+#   { "id": "Card.rally", "cost": 1, "dc": 10, "worth": 2 }
 #
 #   extends Card
 #   func score(_target: Thing) -> float:
@@ -13,7 +13,7 @@
 #   func resolve(_target: Thing) -> void:
 #       var match: Match = universe() as Match
 #       var out: D5.Outcome = match.against(int(host.attribute("charisma", 0)), int(attribute("dc")))
-#       send("event.rallied", { "chief": host, "won": out != null and out.won() })
+#       send("Event.rallied", { "chief": host, "won": out != null and out.won() })
 #
 # Whoever chooses never knows a card: a screen lists the cards a Thing holds,
 # `Card.of(thing)`, and a bot, or a people that chooses alone, plays the one
