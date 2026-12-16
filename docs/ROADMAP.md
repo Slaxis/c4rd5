@@ -2,6 +2,9 @@
 
 ## Releases
 
+**[D] 2026-12-16: a C4RD5 vira o SW4RM.** O autor, ao pedido `sw1:R19`: "eu acho que o Action deveria ficar no SW4RM. é o addon pra ação, maquina de estado, IA guiando things, etc."; e, à proposta da cabeça de a C4RD5 virar o SW4RM, "de acordo".
+A `Card` passa a se chamar `Action`, o repo passa a se chamar `sw4rm` (renomear no GitHub é do autor), e a release "A D5Star 0.18" (0.2.0) não fecha como C4RD5: o SW4RM 0.1.0 parte dela. O plano está no T13 da D5Star, até o SW4RM ter o seu.
+
 | Release | Packs | O que o autor vê |
 |---|---|---|
 | 0.1.0 Repo próprio | P1 | a lib sai do jogo com o histórico, igual ao que o jogo tem hoje, e ganha versão e tag |
